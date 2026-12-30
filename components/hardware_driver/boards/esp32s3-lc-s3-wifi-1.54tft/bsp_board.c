@@ -31,6 +31,9 @@
 
 #define ADC_I2S_CHANNEL 2
 
+/* Frames of mono audio converted to stereo per esp_codec_dev_write() call */
+#define BSP_PLAY_CHUNK_FRAMES 256
+
 /* Board audio configuration */
 #define BSP_BOARD_SAMPLE_RATE      16000
 #define BSP_BOARD_CHANNEL_FORMAT   2
@@ -158,9 +161,21 @@ static esp_err_t bsp_codec_init(int adc_sample_rate, int dac_sample_rate, int da
         .sample_rate = dac_sample_rate,
         .channel = dac_channel_format,
     };
-    esp_codec_dev_set_in_gain(codec_dev, RECORD_VOLUME);
-    esp_codec_dev_set_out_vol(codec_dev, PLAYER_VOLUME);
-    return esp_codec_dev_open(codec_dev, &fs);
+    esp_err_t ret = esp_codec_dev_open(codec_dev, &fs);
+    if (ret != ESP_OK) {
+        return ret;
+    }
+    // Volume and gain can only be set on an open device: esp_codec_dev rejects
+    // them before open() and then applies its stored value 0 (-96 dB) instead.
+    ret = esp_codec_dev_set_out_vol(codec_dev, PLAYER_VOLUME);
+    if (ret != ESP_OK) {
+        ESP_LOGE(TAG, "Setting output volume failed: %s", esp_err_to_name(ret));
+    }
+    ret = esp_codec_dev_set_in_gain(codec_dev, RECORD_VOLUME);
+    if (ret != ESP_OK) {
+        ESP_LOGE(TAG, "Setting record gain failed: %s", esp_err_to_name(ret));
+    }
+    return ESP_OK;
 }
 
 esp_err_t bsp_audio_play(const int16_t* data, int length, TickType_t ticks_to_wait)
@@ -168,7 +183,23 @@ esp_err_t bsp_audio_play(const int16_t* data, int length, TickType_t ticks_to_wa
     if (!codec_dev) {
         return ESP_FAIL;
     }
-    return esp_codec_dev_write(codec_dev, (void *)data, length);
+    // The codec is opened with two channels (mic + playback reference), so every
+    // mono sample has to be duplicated into both slots of a frame. Written as-is,
+    // the DAC picks up every second sample and plays at double speed.
+    static int16_t stereo[BSP_PLAY_CHUNK_FRAMES * 2];
+    int frames = length / sizeof(int16_t);
+    for (int i = 0; i < frames; i += BSP_PLAY_CHUNK_FRAMES) {
+        int n = frames - i < BSP_PLAY_CHUNK_FRAMES ? frames - i : BSP_PLAY_CHUNK_FRAMES;
+        for (int j = 0; j < n; j++) {
+            stereo[2 * j] = data[i + j];
+            stereo[2 * j + 1] = data[i + j];
+        }
+        esp_err_t ret = esp_codec_dev_write(codec_dev, stereo, n * 2 * sizeof(int16_t));
+        if (ret != ESP_OK) {
+            return ret;
+        }
+    }
+    return ESP_OK;
 }
 
 esp_err_t bsp_get_feed_data(bool is_get_raw_channel, int16_t *buffer, int buffer_len)

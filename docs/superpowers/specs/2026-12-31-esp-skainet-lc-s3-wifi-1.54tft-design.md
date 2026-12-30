@@ -1,7 +1,7 @@
 # esp-skainet on the LC-S3-WiFi-1.54TFT board (ES8311)
 
 - Date: 2026-12-31
-- Status: design approved by the user (flash backup explicitly declined)
+- Status: implemented on branch `lc-s3-wifi-1.54tft-board`; design approved by the user (flash backup explicitly declined); changes made during bring-up are recorded in section 10
 - Target: the board on **COM8** (a second Espressif device on COM7 must never be touched)
 - Branch: `lc-s3-wifi-1.54tft-board` in the local clone of `espressif/esp-skainet` (master @ `97885d4`, 2026-10-10)
 
@@ -61,6 +61,8 @@ Display, buttons, battery/charging, Wi-Fi or chat features, custom commands or w
    - I2C master bus (`driver/i2c_master.h`), then a duplex I2S channel on `I2S_NUM_0` (TX and RX handles from one `i2s_new_channel`, 16 kHz, stereo, 16-bit, `auto_clear = true`), then the ES8311 through `esp_codec_dev`: `es8311_codec_cfg_t` with `ESP_CODEC_DEV_WORK_MODE_BOTH`, `pa_pin = GPIO 8`, `use_mclk = true`; one device of type `ESP_CODEC_DEV_TYPE_IN_OUT` opened with `{16 kHz, 2 channels, 16 bits}`; input gain 30 dB, output volume 50.
    - `#error` guard for ESP-IDF older than v5.3 (the file uses the new I2C master and I2S drivers only, like the P4 board file).
    - Unlike the upstream board files, `bsp_board_init()` checks and propagates the return values of the I2C, I2S and codec-open steps, so a codec that does not answer on I2C aborts boot through the example's `ESP_ERROR_CHECK(esp_board_init())` with a clear error instead of failing silently. On success it logs one info line, `ES8311 ready (I2C SDA 7 / SCL 6, I2S0 MCLK 5 BCLK 4 WS 2 DIN 3 DOUT 1, PA 8)`, which the boot verification looks for.
+   - Unlike the upstream board files, the output volume and input gain are applied **after** `esp_codec_dev_open()` (see finding 1 in section 10). Input gain 30 dB, output volume 100 (= 0 dB on the codec).
+   - `bsp_audio_play()` duplicates each mono sample into both channels of the stereo-opened codec before writing (finding 2 in section 10).
 
 ### 5.2 Edits to existing files
 
@@ -71,7 +73,9 @@ Display, buttons, battery/charging, Wi-Fi or chat features, custom commands or w
 | `components/hardware_driver/boards/include/bsp_board.h` | Add the `#elif CONFIG_ESP32_S3_LC_S3_WIFI_1_54TFT_BOARD` → `#include "esp32_s3_lc_s3_wifi_1_54tft_board.h"` branch |
 | `examples/en_speech_commands_recognition/sdkconfig.defaults.esp32s3` | Append `CONFIG_ESP32_S3_LC_S3_WIFI_1_54TFT_BOARD=y`, `CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y`, `CONFIG_ESP_CONSOLE_SECONDARY_NONE=y` (the board's only serial port is its USB-Serial/JTAG; the installed firmware is silent there because it logs to UART0) |
 
-Unchanged: the example's `main.c` and `speech_commands_action.c`, `partitions.csv` (factory 2 MB at 0x10000, model 5168 KB — fits the 16 MB flash), and the rest of `sdkconfig.defaults.esp32s3` (16 MB QIO flash, octal PSRAM at 80 MHz, 240 MHz CPU, `SR_WN_WN9_HIESP`, `SR_VADN_VADNET1_MEDIUM`, `SR_MN_EN_MULTINET5_SINGLE_RECOGNITION_QUANT8`).
+Unchanged: `partitions.csv` (factory 2 MB at 0x10000, model 5168 KB — fits the 16 MB flash) and the rest of `sdkconfig.defaults.esp32s3` (16 MB QIO flash, octal PSRAM at 80 MHz, 240 MHz CPU, `SR_WN_WN9_HIESP`, `SR_VADN_VADNET1_MEDIUM`, `SR_MN_EN_MULTINET5_SINGLE_RECOGNITION_QUANT8`).
+
+Changed after the design was approved (reasons in section 10): the example's `main/main.c` regained the playback task that calls `wake_up_action()` and `speech_commands_action()`, and `main/speech_commands_action.c` resamples its 8 kHz prompt clips to the 16 kHz playback rate before calling `esp_audio_play()`.
 
 ### 5.3 BSP contract implemented by the new board
 
@@ -81,7 +85,7 @@ Unchanged: the example's `main.c` and `speech_commands_action.c`, `partitions.cs
 | `bsp_get_feed_channel` | `2` |
 | `bsp_get_input_format` | `"MR"` — channel 0 is the microphone, channel 1 is the codec's playback loopback used as the AEC reference (same layout as the P4-Function-EV board) |
 | `bsp_get_feed_data` | `esp_codec_dev_read()` straight into the caller's buffer |
-| `bsp_audio_play` | `esp_codec_dev_write()` of the demo's 16 kHz 16-bit mono PCM (same path as every upstream board) |
+| `bsp_audio_play` | Duplicates each 16-bit mono sample into both stereo slots (256 frames per chunk), then `esp_codec_dev_write()` of each chunk |
 | `bsp_audio_set_play_vol` / `bsp_audio_get_play_vol` | `esp_codec_dev_set_out_vol()` / `esp_codec_dev_get_out_vol()` |
 | `bsp_get_player_format` | 2 channels, 16000 Hz, 16 bits |
 | `bsp_sdcard_init` / `bsp_sdcard_deinit` | `ESP_ERR_NOT_SUPPORTED` (no SD card on the board) |
@@ -123,7 +127,7 @@ Serial capture is done by running `idf.py -p COM8 monitor` for a fixed number of
 | ES8311 does not answer on I2C (different board revision) | Boot aborts with a clear codec error at step 4. Stop and report with the options; do not guess other pin maps |
 | Microphone data flat (all zeros) or clipped | Flat: check the codec gain and the "MR" channel order. Clipped: lower `RECORD_VOLUME` |
 | Wake word never detected although the mic is live | The example only accepts multi-channel wake-ups in the `WAKENET_CHANNEL_VERIFIED` state. Switch the board to mono: `bsp_get_input_format()` → `"M"`, feed channel 1, codec opened with 1 channel |
-| Prompt audio sounds rough (mono demo data written to a stereo-opened codec) | Duplicate each sample into both channels inside `bsp_audio_play` |
+| Prompt audio sounds rough (mono demo data written to a stereo-opened codec) | Duplicate each sample into both channels inside `bsp_audio_play` — **done, see finding 2** |
 | Windows path-length errors in the deep workspace directory | Build with `idf.py -B` pointing at a short directory outside the workspace (for example `C:\esp\build-skainet`), after asking the user |
 | Component or model download blocked | Report; nothing can be built offline |
 | COM8 busy or the wrong port | Always pass `-p COM8`; never operate on COM7 |
@@ -133,3 +137,15 @@ Serial capture is done by running `idf.py -p COM8 monitor` for a fixed number of
 - Branch `lc-s3-wifi-1.54tft-board` with commits for this spec, the implementation plan and the board port on top of master `97885d4`.
 - The board on COM8 running the English "Hi ESP" speech-commands demo, with logs visible on COM8.
 - Instructions for rebuilding (`idf.py build`) and reflashing (`idf.py -p COM8 flash`).
+
+## 10. Bring-up findings (2026-12-31)
+
+The first voice test passed recognition (wake word and "Turn on the light" logged) but the board stayed silent. Following the evidence (instrumented builds, codec register read-back, the playback library sources, offline analysis of the prompt clips and the user's listening tests) led to three independent defects on the playback path, all pre-existing upstream, plus the volume level:
+
+1. **Volume and gain were set before the codec was opened.** `esp_codec_dev` 1.6.2 rejects `esp_codec_dev_set_out_vol()` / `esp_codec_dev_set_in_gain()` while the codec is closed (`WRONG_STATE`), and `esp_codec_dev_open()` then applies its stored value 0, which the volume curve maps to −96 dB — a muted DAC; the mic ran at 0 dB instead of +30 dB. Every upstream board file has the same order. *Fix:* apply both after `esp_codec_dev_open()` in `bsp_codec_init()`. *Evidence:* ES8311 register 0x32 reads 0x00 → 0x94 after the change; with the gain applied, MultiNet recognises commands (`command_id 13, prob 0.87`).
+2. **The example never called its own playback functions.** `wake_up_action()` and `speech_commands_action()` are defined but have had no caller since the upstream commit "examples: fix the bugs in examples" (2025-03-10) dropped the `play_music` task; the linker even stripped the prompt audio (app 733 KB → 1387 KB once restored). *Fix:* restore the playback task in `main.c` after the original design (a `play_Task` that calls the action functions on wake and on a recognised command). *Evidence:* no `bsp_audio_play()` call was logged on wake until the change; the tone plays afterwards.
+3. **Mono audio written to a stereo-opened codec plays at double speed.** The codec is opened with 2 channels for the "MR" input, so the demo's mono samples must be duplicated into both slots; written as-is the DAC outputs every second sample. *Fix:* `bsp_audio_play()` duplicates each sample. *Evidence:* A/B playback logged per clip — "as-is" unintelligible, "duplicated" correct speed.
+4. **The prompt clips are 8 kHz PCM, the boards play at 16 kHz** (all boards in this repo use `BSP_BOARD_SAMPLE_RATE 16000`), so the replies played at double speed and pitch. *Fix:* `speech_commands_action.c` upsamples the clips ×2 (linear interpolation) before `esp_audio_play()`. *Evidence:* measured clip pitch 370–530 Hz at a 16 kHz assumption (≈ 185–265 Hz at 8 kHz), no energy above 4 kHz, phrase durations half their natural length; the user confirms natural, intelligible speech afterwards.
+5. **Output level.** With `PLAYER_VOLUME 50` the library maps the volume to −25 dB and the clips peak near −10 dBFS, which the user found too quiet. `PLAYER_VOLUME` is 100 (0 dB on the codec).
+
+Deviations from the approved design: `main.c` and `speech_commands_action.c` of the example are modified (the design had kept the example untouched); `bsp_audio_play` no longer passes data straight through; `PLAYER_VOLUME` is 100 instead of 50. The volume-up/down buttons of the board are not used by this example.

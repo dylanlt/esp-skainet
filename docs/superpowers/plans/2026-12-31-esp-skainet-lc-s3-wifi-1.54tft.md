@@ -796,3 +796,17 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Users\dylan\.zcode\works
 | Build error inside `managed_components/` or ESP-IDF | **Stop and report** with the error lines (spec §8: repairing the v5.5.2 environment needs the user's go-ahead). |
 | `MAX_PATH` / "Filename too long" errors during build | Ask the user, then build with `idf.py -B C:\esp\build-skainet`. |
 | COM8 "Access denied" | Another program holds the port. Report and wait. |
+
+---
+
+## Execution record (2026-12-31)
+
+Tasks 0–3 were executed as written, with two harmless deviations: the board file's `bsp_i2s_init` parameter type had to be `int` (`i2s_port_t` does not exist in IDF 6.1.1; corrected in Task 1), and `tools/check_log.py` accepts the IDF 6 wording of the PSRAM line (`Found 8MB PSRAM device`). `idf.py flash` rewrites only images that changed, so the clean re-flash showed a single `Hash of data verified`.
+
+The voice test (Task 4) uncovered that the board played nothing although recognition worked. The systematic investigation, the five findings and their fixes are recorded in the spec, section 10. They changed the work beyond this plan:
+
+- `bsp_board.c`: volume and gain applied after `esp_codec_dev_open()`; `bsp_audio_play()` duplicates mono samples to both channels; `PLAYER_VOLUME` 100 (board header).
+- `examples/en_speech_commands_recognition/main/main.c`: playback task restored (`play_Task`, `play_voice`).
+- `examples/en_speech_commands_recognition/main/speech_commands_action.c`: 8 kHz prompt clips upsampled ×2 before playback.
+
+The "Global Constraints" rule not to modify the example's `main/` was therefore superseded: without the restored playback the example cannot make a sound.

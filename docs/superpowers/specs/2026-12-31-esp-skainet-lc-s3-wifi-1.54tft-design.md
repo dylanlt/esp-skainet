@@ -102,7 +102,7 @@ Audio pipeline, as configured by the unchanged example: `afe_config_init("MR", m
 6. Reset the board once more (esptool hard reset) and confirm it boots to `detect start` again.
 7. Hand over for the user's voice test (section 7, step 6).
 
-Serial capture is done with a small pyserial helper kept outside the repository (open COM8, pulse reset with DTR deasserted so GPIO 0 stays high, read for N seconds), because `idf.py monitor` is interactive.
+Serial capture is done by running `idf.py -p COM8 monitor` for a fixed number of seconds with its output redirected to a file (a helper script outside the repository), because the monitor is the tool that reliably resets the board and shows the log from the first boot line, and it is interactive when run directly.
 
 ## 7. Verification
 
@@ -130,6 +130,6 @@ Serial capture is done with a small pyserial helper kept outside the repository 
 
 ## 9. Deliverables
 
-- Branch `lc-s3-wifi-1.54tft-board` with two commits (spec, board port) on top of master `97885d4`.
+- Branch `lc-s3-wifi-1.54tft-board` with commits for this spec, the implementation plan and the board port on top of master `97885d4`.
 - The board on COM8 running the English "Hi ESP" speech-commands demo, with logs visible on COM8.
 - Instructions for rebuilding (`idf.py build`) and reflashing (`idf.py -p COM8 flash`).

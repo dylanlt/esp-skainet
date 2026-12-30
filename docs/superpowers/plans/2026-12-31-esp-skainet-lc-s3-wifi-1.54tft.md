@@ -301,7 +301,7 @@ esp_err_t bsp_audio_get_play_vol(int *volume)
     return ESP_OK;
 }
 
-static esp_err_t bsp_i2s_init(i2s_port_t i2s_num, uint32_t sample_rate, int channel_format, int bits_per_chan)
+static esp_err_t bsp_i2s_init(int i2s_num, uint32_t sample_rate, int channel_format, int bits_per_chan)
 {
     i2s_slot_mode_t channel_fmt = I2S_SLOT_MODE_STEREO;
     if (channel_format != 2) {
@@ -744,7 +744,7 @@ Expected: `RESULT: PASS`, `exit=0`, and `1`.
 
 ```bash
 git status --short --branch; git log --oneline -3
-ls -la "$EX/build/speech_commands_recognition.bin" "$EX/build/srmodels.bin"
+ls -la "$EX/build/speech_commands_recognition.bin" "$EX/build/srmodels/srmodels.bin"
 ```
 
 Expected: clean tree on `lc-s3-wifi-1.54tft-board`; both binaries present.

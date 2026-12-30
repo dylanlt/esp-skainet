@@ -6,6 +6,10 @@ if(CONFIG_ESP32_S3_KORVO_2_V3_0_BOARD)
     list(APPEND BSP_BOARD_SRC "./boards/esp32s3-korvo-2")
 endif()
 
+if(CONFIG_ESP32_S3_LC_S3_WIFI_1_54TFT_BOARD)
+    list(APPEND BSP_BOARD_SRC "./boards/esp32s3-lc-s3-wifi-1.54tft")
+endif()
+
 if(CONFIG_ESP32_KORVO_V1_1_BOARD)
     list(APPEND BSP_BOARD_SRC "./boards/esp32-korvo")
 endif()

@@ -805,8 +805,8 @@ Tasks 0–3 were executed as written, with two harmless deviations: the board fi
 
 The voice test (Task 4) uncovered that the board played nothing although recognition worked. The systematic investigation, the five findings and their fixes are recorded in the spec, section 10. They changed the work beyond this plan:
 
-- `bsp_board.c`: volume and gain applied after `esp_codec_dev_open()`; `bsp_audio_play()` duplicates mono samples to both channels; `PLAYER_VOLUME` 100 (board header).
+- `bsp_board.c`: volume and gain applied after `esp_codec_dev_open()`; `bsp_audio_play()` duplicates mono samples to both channels; `PLAYER_VOLUME` 90 (board header).
 - `examples/en_speech_commands_recognition/main/main.c`: playback task restored (`play_Task`, `play_voice`).
-- `examples/en_speech_commands_recognition/main/speech_commands_action.c`: 8 kHz prompt clips upsampled ×2 before playback.
+- `examples/en_speech_commands_recognition/main/speech_commands_action.c`: 8 kHz prompt clips upsampled ×2 before playback; the wake-up tone played at 40 % (it is recorded 7 dB louder than the replies).
 
 The "Global Constraints" rule not to modify the example's `main/` was therefore superseded: without the restored playback the example cannot make a sound.

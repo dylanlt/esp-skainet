@@ -56,10 +56,11 @@
 /**
  * @brief player configurations
  *
- * esp_codec_dev maps 0..100 to -50..0 dB, so 100 is the codec's 0 dB; the fixed-gain
- * amplifier on this board needs it for an audible reply level.
+ * esp_codec_dev maps 0..100 to -50..0 dB. The fixed-gain amplifier on this board
+ * needs more than the 50 other boards use, but distorts slightly at 100 (0 dB),
+ * so 90 (-5 dB) is the loudest clean setting.
  */
-#define PLAYER_VOLUME   (100)
+#define PLAYER_VOLUME   (90)
 
 /**
  * @brief LC-S3-WiFi-1.54TFT speaker PA power control IO (active high)

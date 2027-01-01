@@ -1,4 +1,5 @@
 # Espressif ESP32 Partition Table
 # Name,  Type, SubType, Offset,  Size
-factory, app,  factory, 0x010000, 2048k
+factory, app,  factory, 0x010000, 3072k
 model,  data, spiffs,         , 5168K,
+nvs,    data, nvs,            , 0x6000,

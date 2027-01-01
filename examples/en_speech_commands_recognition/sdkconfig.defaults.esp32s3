@@ -68,3 +68,5 @@ CONFIG_LV_USE_SNAPSHOT=y
 # LVGL's own examples and demos use the widgets above and are not needed
 # CONFIG_LV_BUILD_EXAMPLES is not set
 # CONFIG_LV_BUILD_DEMOS is not set
+# WiFi command link: IPv4 only
+# CONFIG_LWIP_IPV6 is not set

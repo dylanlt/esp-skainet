@@ -17,6 +17,7 @@
 #include "esp_mn_iface.h"
 #include "esp_mn_models.h"
 #include "esp_board_init.h"
+#include "esp_heap_caps.h"
 #include "speech_commands_action.h"
 #include "ui.h"
 #include "model_path.h"
@@ -99,11 +100,13 @@ void detect_Task(void *arg)
         if (res->raw_data_channels == 1 && res->wakeup_state == WAKENET_DETECTED) {
             wakeup_flag = 1;
             play_voice = -1;
+            ui_set_status(UI_STATUS_LISTENING);
         } else if (res->raw_data_channels > 1 && res->wakeup_state == WAKENET_CHANNEL_VERIFIED) {
             // For a multi-channel AFE, it is necessary to wait for the channel to be verified.
             printf("AFE_FETCH_CHANNEL_VERIFIED, channel index: %d\n", res->trigger_channel_id);
             wakeup_flag = 1;
             play_voice = -1;
+            ui_set_status(UI_STATUS_LISTENING);
         }
 
         if (wakeup_flag == 1) {
@@ -119,13 +122,19 @@ void detect_Task(void *arg)
                     printf("TOP %d, command_id: %d, phrase_id: %d, string: %s, prob: %f\n", 
                         i+1, mn_result->command_id[i], mn_result->phrase_id[i], mn_result->string, mn_result->prob[i]);
                 }
-                play_voice = mn_result->command_id[0];
+                int command_id = mn_result->command_id[0];
+                play_voice = command_id;
+                // The recogniser reports phonemes, so the screen gets the words from the text table
+                ui_add_message(UI_ROLE_USER, speech_command_text(command_id));
+                ui_add_message(UI_ROLE_ASSISTANT, speech_command_reply(command_id));
                 printf("-----------listening-----------\n");
             }
 
             if (mn_state == ESP_MN_STATE_TIMEOUT) {
                 esp_mn_results_t *mn_result = multinet->get_results(model_data);
                 printf("timeout, string:%s\n", mn_result->string);
+                ui_add_message(UI_ROLE_ASSISTANT, UI_TEXT_TIMEOUT);
+                ui_set_status(UI_STATUS_IDLE);
                 afe_handle->enable_wakenet(afe_data);
                 wakeup_flag = 0;
                 printf("\n-----------awaits to be waken up-----------\n");
@@ -157,6 +166,7 @@ void app_main()
     afe_handle = esp_afe_handle_from_config(afe_config);
     esp_afe_sr_data_t *afe_data = afe_handle->create_from_config(afe_config);
     afe_config_free(afe_config);
+    printf("Free internal heap: %u bytes\n", (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
 #endif
 
     task_flag = 1;

@@ -25,6 +25,26 @@ int wakeup_flag = 0;
 static const esp_afe_sr_iface_t *afe_handle = NULL;
 static volatile int task_flag = 0;
 srmodel_list_t *models = NULL;
+/* -2: idle, -1: play the wake-up prompt tone, >= 0: speak speech command reply */
+static volatile int play_voice = -2;
+
+void play_Task(void *arg)
+{
+    while (task_flag) {
+        int command = play_voice;
+        if (command == -2) {
+            vTaskDelay(pdMS_TO_TICKS(10));
+        } else {
+            play_voice = -2;
+            if (command == -1) {
+                wake_up_action();
+            } else {
+                speech_commands_action(command);
+            }
+        }
+    }
+    vTaskDelete(NULL);
+}
 
 void feed_Task(void *arg)
 {
@@ -77,10 +97,12 @@ void detect_Task(void *arg)
 
         if (res->raw_data_channels == 1 && res->wakeup_state == WAKENET_DETECTED) {
             wakeup_flag = 1;
+            play_voice = -1;
         } else if (res->raw_data_channels > 1 && res->wakeup_state == WAKENET_CHANNEL_VERIFIED) {
             // For a multi-channel AFE, it is necessary to wait for the channel to be verified.
             printf("AFE_FETCH_CHANNEL_VERIFIED, channel index: %d\n", res->trigger_channel_id);
             wakeup_flag = 1;
+            play_voice = -1;
         }
 
         if (wakeup_flag == 1) {
@@ -94,8 +116,9 @@ void detect_Task(void *arg)
                 esp_mn_results_t *mn_result = multinet->get_results(model_data);
                 for (int i = 0; i < mn_result->num; i++) {
                     printf("TOP %d, command_id: %d, phrase_id: %d, string: %s, prob: %f\n", 
-                    i+1, mn_result->command_id[i], mn_result->phrase_id[i], mn_result->string, mn_result->prob[i]);
+                        i+1, mn_result->command_id[i], mn_result->phrase_id[i], mn_result->string, mn_result->prob[i]);
                 }
+                play_voice = mn_result->command_id[0];
                 printf("-----------listening-----------\n");
             }
 
@@ -136,4 +159,5 @@ void app_main()
     task_flag = 1;
     xTaskCreatePinnedToCore(&detect_Task, "detect", 8 * 1024, (void*)afe_data, 5, NULL, 1);
     xTaskCreatePinnedToCore(&feed_Task, "feed", 8 * 1024, (void*)afe_data, 5, NULL, 0);
+    xTaskCreatePinnedToCore(&play_Task, "play", 4 * 1024, NULL, 5, NULL, 1);
 }

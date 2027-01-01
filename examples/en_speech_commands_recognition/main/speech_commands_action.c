@@ -140,12 +140,33 @@ dac_audio_item_t playlist[] = {
     {"me_26_degrees", (uint16_t*)me_26_degrees, sizeof(me_26_degrees)},
 };
 
+/* The prompt clips are 8 kHz mono 16-bit PCM while the boards play at 16 kHz, so
+   they are upsampled by two (linear interpolation) to play at natural speed.
+   gain is in percent: the wake-up tone is recorded about 7 dB louder than the
+   spoken replies, so it is attenuated to keep small amplifiers clean. */
+static void play_prompt(const uint16_t *data, int length, int gain)
+{
+    static int16_t out[1024];
+    const int16_t *in = (const int16_t *)data;
+    int samples = length / sizeof(int16_t);
+    for (int i = 0; i < samples; i += 512) {
+        int n = samples - i < 512 ? samples - i : 512;
+        for (int j = 0; j < n; j++) {
+            int16_t cur = in[i + j];
+            int16_t prev = (i + j) > 0 ? in[i + j - 1] : cur;
+            out[2 * j] = (int16_t)((prev + ((int)cur - prev) / 2) * gain / 100);
+            out[2 * j + 1] = (int16_t)(cur * gain / 100);
+        }
+        esp_audio_play(out, n * 2 * sizeof(int16_t), portMAX_DELAY);
+    }
+}
+
 void wake_up_action(void)
 {
-    esp_audio_play((int16_t *)(playlist[0].data), playlist[0].length, portMAX_DELAY);
+    play_prompt(playlist[0].data, playlist[0].length, 40);
 }
 
 void speech_commands_action(int command_id)
 {
-    esp_audio_play((int16_t *)(playlist[command_id + 1].data), playlist[command_id + 1].length, portMAX_DELAY);
+    play_prompt(playlist[command_id + 1].data, playlist[command_id + 1].length, 100);
 }

@@ -128,6 +128,8 @@ void detect_Task(void *arg)
                 // The recogniser reports phonemes, so the screen gets the words from the text table
                 ui_add_message(UI_ROLE_USER, speech_command_text(command_id));
                 ui_add_message(UI_ROLE_ASSISTANT, speech_command_reply(command_id));
+                // Tell the network what was recognised (UDP command link; no-op while the link is down)
+                wifi_link_send_command(command_id, speech_command_text(command_id));
                 printf("-----------listening-----------\n");
             }
 

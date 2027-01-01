@@ -5,6 +5,11 @@ set(srcs
 
 set(requires
     hardware_driver
+    esp_lcd
+    esp_driver_gpio
+    esp_driver_spi
+    esp_lvgl_port
+    lvgl
     )
 
 idf_component_register(SRCS ${srcs}

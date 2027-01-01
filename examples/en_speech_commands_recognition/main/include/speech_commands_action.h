@@ -12,5 +12,11 @@ void led_Task(void *arg);
 
 void speech_commands_action(int command_id);
 
+/** Text of the recognised phrase for the screen, or "Unknown command". */
+const char *speech_command_text(int command_id);
+
+/** Text of the spoken reply for the screen, or "Unknown command". */
+const char *speech_command_reply(int command_id);
+
 void wake_up_action(void);
 #endif

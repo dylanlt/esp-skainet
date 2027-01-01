@@ -1,0 +1,12 @@
+menu "English speech commands example"
+
+    config EXAMPLE_UI_SELFTEST
+        bool "Run the screen self-test at boot"
+        depends on ESP32_S3_LC_S3_WIFI_1_54TFT_BOARD
+        default n
+        help
+            For the LC-S3-WiFi-1.54TFT screen: fills it with red, green, blue and white, shows
+            the splash and a sample conversation, and writes a snapshot of each stage to the
+            serial log between "SNAP <n> BEGIN" and "SNAP <n> END" lines.
+
+endmenu

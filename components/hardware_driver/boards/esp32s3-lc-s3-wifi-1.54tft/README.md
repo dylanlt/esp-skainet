@@ -2,7 +2,8 @@
 
 Board support for the LC-S3-WiFi-1.54TFT voice-assistant board: ESP32-S3 with 16 MB flash and
 8 MB octal PSRAM, and a single ES8311 codec that serves both the microphone and the speaker.
-The display, buttons, battery and expansion pins are not used by ESP-Skainet.
+The buttons, battery and expansion pins are not used by ESP-Skainet. The display is used by the
+`en_speech_commands_recognition` example (see "Screen" below).
 
 ## Audio pins
 
@@ -24,3 +25,32 @@ The display, buttons, battery and expansion pins are not used by ESP-Skainet.
    `CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y` to see the logs.
 3. Build and flash: `idf.py set-target esp32s3`, `idf.py -p <PORT> flash monitor`.
    The model partition is flashed together with the app.
+
+## Display pins
+
+| Signal | GPIO |
+|---|---|
+| SPI MOSI | 15 |
+| SPI clock | 14 |
+| Panel chip select | 13 |
+| Panel data/command | 10 |
+| Panel reset | 16 |
+| Backlight (active high) | 21 |
+
+The panel is a 1.54" 240x240 ST7789 on `SPI3_HOST` at 40 MHz. Its pin definitions are in the board
+header for the example's screen code; the board support itself only handles audio.
+
+## Screen
+
+The `en_speech_commands_recognition` example uses the 1.54" ST7789 panel: a splash screen at boot,
+then the recognised phrases (blue, right) and the words the speaker plays as the reply (grey, left)
+as a conversation. The example's reply clips are recordings of the recognised phrases, so the reply
+bubble repeats the phrase, in its short form for the colour and temperature commands ("Red color",
+"Twenty three degrees"). The status bar shows `Listening...` after the wake word and returns to
+`Say "Hi ESP"` on a timeout, when nothing is spoken and no bubble is added. The screen code lives in
+the example (`main/ui.c`, `main/ui_display.c`) and only builds for this board.
+
+To check the panel, enable *English speech commands example → Run the screen self-test at boot*
+in `idf.py menuconfig`, flash and watch the serial log. It fills the screen with red, green, blue
+and white, then shows the splash and a sample conversation, and writes a snapshot of each stage
+to the log between `SNAP <n> BEGIN` and `SNAP <n> END` (half-resolution RGB565, base64).

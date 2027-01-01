@@ -166,7 +166,71 @@ void wake_up_action(void)
     play_prompt(playlist[0].data, playlist[0].length, 40);
 }
 
+/* Text for the screen, indexed by command ID. The reply clips are recordings of the recognised
+   phrase itself: the demo repeats what it heard, using a short form for the colour and
+   temperature commands. The command column is what the recogniser reports; the reply column is
+   what the speaker says. */
+static const struct {
+    const char *command;
+    const char *reply;
+} command_text[] = {
+    {"Tell me a joke", "Tell me a joke"},
+    {"Sing a song", "Sing a song"},
+    {"Play news channel", "Play news channel"},
+    {"Turn on my soundbox", "Turn on my soundbox"},
+    {"Turn off my soundbox", "Turn off my soundbox"},
+    {"Highest volume", "Highest volume"},
+    {"Lowest volume", "Lowest volume"},
+    {"Increase the volume", "Increase the volume"},
+    {"Decrease the volume", "Decrease the volume"},
+    {"Turn on the TV", "Turn on the TV"},
+    {"Turn off the TV", "Turn off the TV"},
+    {"Make me a tea", "Make me a tea"},
+    {"Make me a coffee", "Make me a coffee"},
+    {"Turn on the light", "Turn on the light"},
+    {"Turn off the light", "Turn off the light"},
+    {"Change the color to red", "Red color"},
+    {"Change the color to green", "Green color"},
+    {"Turn on all the lights", "Turn on all the lights"},
+    {"Turn off all the lights", "Turn off all the lights"},
+    {"Turn on the air conditioner", "Turn on the air conditioner"},
+    {"Turn off the air conditioner", "Turn off the air conditioner"},
+    {"Set the temperature to 16 degrees", "Sixteen degrees"},
+    {"Set the temperature to 17 degrees", "Seventeen degrees"},
+    {"Set the temperature to 18 degrees", "Eighteen degrees"},
+    {"Set the temperature to 19 degrees", "Nineteen degrees"},
+    {"Set the temperature to 20 degrees", "Twenty degrees"},
+    {"Set the temperature to 21 degrees", "Twenty one degrees"},
+    {"Set the temperature to 22 degrees", "Twenty two degrees"},
+    {"Set the temperature to 23 degrees", "Twenty three degrees"},
+    {"Set the temperature to 24 degrees", "Twenty four degrees"},
+    {"Set the temperature to 25 degrees", "Twenty five degrees"},
+    {"Set the temperature to 26 degrees", "Twenty six degrees"},
+};
+
+/* playlist[0] is the wake-up tone, so reply clip n is playlist[n + 1] */
+#define REPLY_COUNT ((int)(sizeof(playlist) / sizeof(playlist[0]) - 1))
+#define TEXT_COUNT ((int)(sizeof(command_text) / sizeof(command_text[0])))
+
+/* The screen text must cover exactly the commands that have a reply clip */
+_Static_assert(REPLY_COUNT == TEXT_COUNT, "command_text[] must have one entry per reply clip");
+
+const char *speech_command_text(int command_id)
+{
+    return command_id >= 0 && command_id < TEXT_COUNT ? command_text[command_id].command : "Unknown command";
+}
+
+const char *speech_command_reply(int command_id)
+{
+    return command_id >= 0 && command_id < TEXT_COUNT ? command_text[command_id].reply : "Unknown command";
+}
+
 void speech_commands_action(int command_id)
 {
+    /* The recogniser can be given more commands than there are reply clips for */
+    if (command_id < 0 || command_id >= REPLY_COUNT) {
+        printf("No reply clip for command %d\n", command_id);
+        return;
+    }
     play_prompt(playlist[command_id + 1].data, playlist[command_id + 1].length, 100);
 }

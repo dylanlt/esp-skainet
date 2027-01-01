@@ -3,6 +3,7 @@ set(srcs
     speech_commands_action.c
     ui.c
     ui_display.c
+    wifi_link.c
     )
 
 set(requires
@@ -14,6 +15,12 @@ set(requires
     esp_driver_spi
     esp_lvgl_port
     lvgl
+    esp_wifi
+    esp_netif
+    esp_event
+    esp_timer
+    nvs_flash
+    lwip
     )
 
 idf_component_register(SRCS ${srcs}

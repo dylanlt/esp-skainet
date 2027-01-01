@@ -20,6 +20,7 @@
 #include "esp_heap_caps.h"
 #include "speech_commands_action.h"
 #include "ui.h"
+#include "wifi_link.h"
 #include "model_path.h"
 #include "esp_process_sdkconfig.h"
 
@@ -127,6 +128,8 @@ void detect_Task(void *arg)
                 // The recogniser reports phonemes, so the screen gets the words from the text table
                 ui_add_message(UI_ROLE_USER, speech_command_text(command_id));
                 ui_add_message(UI_ROLE_ASSISTANT, speech_command_reply(command_id));
+                // Tell the network what was recognised (UDP command link; no-op while the link is down)
+                wifi_link_send_command(command_id, speech_command_text(command_id));
                 printf("-----------listening-----------\n");
             }
 
@@ -154,6 +157,8 @@ void app_main()
 {
     // Start the screen first so its splash shows while the models load; a missing screen is not fatal
     ui_init();
+    // Join the WiFi network in the background for the UDP command link; failures are logged and not fatal
+    wifi_link_start();
     models = esp_srmodel_init("model"); // partition label defined in partitions.csv
     ESP_ERROR_CHECK(esp_board_init());
     // ESP_ERROR_CHECK(esp_sdcard_init("/sdcard", 10));

@@ -9,4 +9,33 @@ menu "English speech commands example"
             the splash and a sample conversation, and writes a snapshot of each stage to the
             serial log between "SNAP <n> BEGIN" and "SNAP <n> END" lines.
 
+    config EXAMPLE_WIFI_SSID
+        string "WiFi network name (2.4 GHz)"
+        depends on ESP32_S3_LC_S3_WIFI_1_54TFT_BOARD
+        default ""
+        help
+            Network the board joins as a station for the UDP command link.
+            Leave empty to keep the link off.
+
+    config EXAMPLE_WIFI_PASSWORD
+        string "WiFi password"
+        depends on ESP32_S3_LC_S3_WIFI_1_54TFT_BOARD
+        default ""
+        help
+            Leave empty for an open network. The value is kept only in the local sdkconfig.
+
+    config EXAMPLE_WIFI_UDP_HOST
+        string "UDP destination host"
+        depends on ESP32_S3_LC_S3_WIFI_1_54TFT_BOARD
+        default "255.255.255.255"
+        help
+            Where recognised commands are sent: 255.255.255.255 broadcasts on the LAN,
+            or a unicast IPv4 address.
+
+    config EXAMPLE_WIFI_UDP_PORT
+        int "UDP destination port"
+        depends on ESP32_S3_LC_S3_WIFI_1_54TFT_BOARD
+        default 5000
+        range 1 65535
+
 endmenu

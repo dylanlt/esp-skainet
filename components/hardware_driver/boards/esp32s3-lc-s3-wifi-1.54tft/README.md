@@ -54,3 +54,25 @@ To check the panel, enable *English speech commands example → Run the screen s
 in `idf.py menuconfig`, flash and watch the serial log. It fills the screen with red, green, blue
 and white, then shows the splash and a sample conversation, and writes a snapshot of each stage
 to the log between `SNAP <n> BEGIN` and `SNAP <n> END` (half-resolution RGB565, base64).
+
+## WiFi command link
+
+The `en_speech_commands_recognition` example joins a 2.4 GHz WiFi network as a station and sends
+one UDP datagram per recognised command, `CMD <id> <phrase>` (for example `CMD 13 Turn on the light`),
+to a configured destination. The status bar shows `WiFi...` while connecting, `WiFi` when connected
+and `no WiFi` when no network is configured.
+
+Settings (example menu in `idf.py menuconfig`, values kept only in the local `sdkconfig`):
+`EXAMPLE_WIFI_SSID`, `EXAMPLE_WIFI_PASSWORD`, `EXAMPLE_WIFI_UDP_HOST` (default `255.255.255.255`,
+broadcast) and `EXAMPLE_WIFI_UDP_PORT` (default 5000). To listen on a PC on the same network, run a
+UDP listener on port 5000 (for example `python udp_listen.py 60 5000`) and allow Python through the
+firewall (on Windows: an inbound rule for UDP 5000; loopback tests do not exercise the firewall).
+
+The app partition is 3072k and a 24 KB `nvs` partition was added for the WiFi driver; the model
+partition follows the app, so flash the whole image (`idf.py -p <PORT> flash`).
+
+Notes: the first association attempt often fails with a handshake or auth timeout on some access
+points; the driver retries once a second and connects within a few seconds to half a minute. With
+WiFi connected about 55 KB of internal heap stays free (WiFi buffers are at their minimums and
+LVGL's memory comes from PSRAM), so the audio pipeline and the screen keep working unchanged.
+

@@ -20,6 +20,7 @@
 #include "esp_heap_caps.h"
 #include "speech_commands_action.h"
 #include "ui.h"
+#include "wifi_link.h"
 #include "model_path.h"
 #include "esp_process_sdkconfig.h"
 
@@ -154,6 +155,8 @@ void app_main()
 {
     // Start the screen first so its splash shows while the models load; a missing screen is not fatal
     ui_init();
+    // Join the WiFi network in the background for the UDP command link; failures are logged and not fatal
+    wifi_link_start();
     models = esp_srmodel_init("model"); // partition label defined in partitions.csv
     ESP_ERROR_CHECK(esp_board_init());
     // ESP_ERROR_CHECK(esp_sdcard_init("/sdcard", 10));

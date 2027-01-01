@@ -7,11 +7,13 @@
 */
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 
 #include "esp_check.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_lvgl_port.h"
 #include "lvgl.h"
@@ -21,6 +23,65 @@
 #include "ui_display.h"
 
 #if CONFIG_ESP32_S3_LC_S3_WIFI_1_54TFT_BOARD
+
+/* LVGL's memory hooks (LV_USE_CUSTOM_MALLOC): blocks come from PSRAM, with an internal-RAM
+   fallback, so screen widgets and message bubbles never compete with the internal heap that
+   the audio pipeline and the WiFi stack need. In custom mode LVGL leaves these to the
+   application; only the malloc/realloc/free pair does real work. */
+void lv_mem_init(void)
+{
+}
+
+void lv_mem_deinit(void)
+{
+}
+
+lv_mem_pool_t lv_mem_add_pool(void *mem, size_t bytes)
+{
+    (void) mem;
+    (void) bytes;
+    return NULL;
+}
+
+void lv_mem_remove_pool(lv_mem_pool_t pool)
+{
+    (void) pool;
+}
+
+void *lv_malloc_core(size_t size)
+{
+    void *mem = heap_caps_malloc(size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    return mem ? mem : heap_caps_malloc(size, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+}
+
+void *lv_realloc_core(void *ptr, size_t new_size)
+{
+    if (ptr == NULL) {
+        return lv_malloc_core(new_size);
+    }
+    void *mem = lv_malloc_core(new_size);
+    if (mem != NULL) {
+        size_t old_size = heap_caps_get_allocated_size(ptr);
+        memcpy(mem, ptr, old_size < new_size ? old_size : new_size);
+        heap_caps_free(ptr);
+    }
+    return mem;
+}
+
+void lv_free_core(void *ptr)
+{
+    heap_caps_free(ptr);
+}
+
+void lv_mem_monitor_core(lv_mem_monitor_t *mon)
+{
+    memset(mon, 0, sizeof(*mon));
+}
+
+lv_result_t lv_mem_test_core(void)
+{
+    return LV_RESULT_OK;
+}
 
 #define UI_SPLASH_HOLD_MS   2500    /* splash time before the conversation opens */
 #define UI_POLL_MS          50      /* how often the LVGL task drains the queue */
@@ -52,6 +113,7 @@ typedef enum {
     UI_MSG_USER = 0,
     UI_MSG_ASSISTANT,
     UI_MSG_STATUS,
+    UI_MSG_WIFI,
 } ui_msg_kind_t;
 
 typedef struct {
@@ -64,6 +126,8 @@ static const char *TAG = "ui";
 static QueueHandle_t s_queue;     /* set once in ui_init, read by every task */
 static lv_obj_t *s_list;          /* scrolling column of bubbles, NULL while the splash shows */
 static lv_obj_t *s_status;        /* status bar label */
+static lv_obj_t *s_wifi;          /* WiFi indicator label, right side of the status bar */
+static char s_wifi_text[16];      /* latest WiFi text, shown once the conversation is open */
 
 static lv_obj_t *label_create(lv_obj_t *parent, const lv_font_t *font, lv_color_t color, const char *text)
 {
@@ -150,6 +214,8 @@ static void chat_open(void)
     lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, 0);
     s_status = label_create(bar, &lv_font_montserrat_16, UI_COLOR_TEXT_DIM, UI_STATUS_IDLE);
     lv_obj_align(s_status, LV_ALIGN_LEFT_MID, 0, 0);
+    s_wifi = label_create(bar, &lv_font_montserrat_16, UI_COLOR_TEXT_DIM, s_wifi_text);
+    lv_obj_align(s_wifi, LV_ALIGN_RIGHT_MID, 0, 0);
 
     s_list = box_create(scr);
     lv_obj_set_size(s_list, lv_pct(100), LCD_V_RES - UI_STATUS_H);
@@ -171,6 +237,14 @@ static void poll_cb(lv_timer_t *timer)
 {
     ui_msg_t msg;
     while (xQueueReceive(s_queue, &msg, 0) == pdTRUE) {
+        if (msg.kind == UI_MSG_WIFI) {
+            /* WiFi updates never end the splash early; remember the text until the chat opens */
+            snprintf(s_wifi_text, sizeof(s_wifi_text), "%s", msg.text);
+            if (s_wifi) {
+                lv_label_set_text(s_wifi, s_wifi_text);
+            }
+            continue;
+        }
         chat_open();    /* anything to show ends the splash early */
         if (msg.kind == UI_MSG_STATUS) {
             lv_label_set_text(s_status, msg.text);
@@ -316,6 +390,11 @@ void ui_add_message(ui_role_t role, const char *text)
 void ui_set_status(const char *text)
 {
     enqueue(UI_MSG_STATUS, text);
+}
+
+void ui_set_wifi(const char *text)
+{
+    enqueue(UI_MSG_WIFI, text);
 }
 
 esp_err_t ui_init(void)

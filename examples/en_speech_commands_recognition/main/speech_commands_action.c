@@ -166,44 +166,46 @@ void wake_up_action(void)
     play_prompt(playlist[0].data, playlist[0].length, 40);
 }
 
-/* Text for the screen, indexed by command ID. The replies are hand-written wording for what the
-   recordings say; correct them here if a recording differs. */
+/* Text for the screen, indexed by command ID. The reply clips are recordings of the recognised
+   phrase itself: the demo repeats what it heard, using a short form for the colour and
+   temperature commands. The command column is what the recogniser reports; the reply column is
+   what the speaker says. */
 static const struct {
     const char *command;
     const char *reply;
 } command_text[] = {
-    {"Tell me a joke", "OK, here's a joke for you."},
-    {"Sing a song", "OK, let me sing you a song."},
-    {"Play news channel", "OK, playing the news channel."},
-    {"Turn on my soundbox", "OK, your soundbox is on."},
-    {"Turn off my soundbox", "OK, your soundbox is off."},
-    {"Highest volume", "OK, volume at maximum."},
-    {"Lowest volume", "OK, volume at minimum."},
-    {"Increase the volume", "OK, turning the volume up."},
-    {"Decrease the volume", "OK, turning the volume down."},
-    {"Turn on the TV", "OK, the TV is on."},
-    {"Turn off the TV", "OK, the TV is off."},
-    {"Make me a tea", "OK, your tea is coming."},
-    {"Make me a coffee", "OK, your coffee is coming."},
-    {"Turn on the light", "OK, the light is on."},
-    {"Turn off the light", "OK, the light is off."},
-    {"Change the color to red", "OK, changing the color to red."},
-    {"Change the color to green", "OK, changing the color to green."},
-    {"Turn on all the lights", "OK, all the lights are on."},
-    {"Turn off all the lights", "OK, all the lights are off."},
-    {"Turn on the air conditioner", "OK, the air conditioner is on."},
-    {"Turn off the air conditioner", "OK, the air conditioner is off."},
-    {"Set the temperature to 16 degrees", "OK, setting the temperature to 16 degrees."},
-    {"Set the temperature to 17 degrees", "OK, setting the temperature to 17 degrees."},
-    {"Set the temperature to 18 degrees", "OK, setting the temperature to 18 degrees."},
-    {"Set the temperature to 19 degrees", "OK, setting the temperature to 19 degrees."},
-    {"Set the temperature to 20 degrees", "OK, setting the temperature to 20 degrees."},
-    {"Set the temperature to 21 degrees", "OK, setting the temperature to 21 degrees."},
-    {"Set the temperature to 22 degrees", "OK, setting the temperature to 22 degrees."},
-    {"Set the temperature to 23 degrees", "OK, setting the temperature to 23 degrees."},
-    {"Set the temperature to 24 degrees", "OK, setting the temperature to 24 degrees."},
-    {"Set the temperature to 25 degrees", "OK, setting the temperature to 25 degrees."},
-    {"Set the temperature to 26 degrees", "OK, setting the temperature to 26 degrees."},
+    {"Tell me a joke", "Tell me a joke"},
+    {"Sing a song", "Sing a song"},
+    {"Play news channel", "Play news channel"},
+    {"Turn on my soundbox", "Turn on my soundbox"},
+    {"Turn off my soundbox", "Turn off my soundbox"},
+    {"Highest volume", "Highest volume"},
+    {"Lowest volume", "Lowest volume"},
+    {"Increase the volume", "Increase the volume"},
+    {"Decrease the volume", "Decrease the volume"},
+    {"Turn on the TV", "Turn on the TV"},
+    {"Turn off the TV", "Turn off the TV"},
+    {"Make me a tea", "Make me a tea"},
+    {"Make me a coffee", "Make me a coffee"},
+    {"Turn on the light", "Turn on the light"},
+    {"Turn off the light", "Turn off the light"},
+    {"Change the color to red", "Red color"},
+    {"Change the color to green", "Green color"},
+    {"Turn on all the lights", "Turn on all the lights"},
+    {"Turn off all the lights", "Turn off all the lights"},
+    {"Turn on the air conditioner", "Turn on the air conditioner"},
+    {"Turn off the air conditioner", "Turn off the air conditioner"},
+    {"Set the temperature to 16 degrees", "Sixteen degrees"},
+    {"Set the temperature to 17 degrees", "Seventeen degrees"},
+    {"Set the temperature to 18 degrees", "Eighteen degrees"},
+    {"Set the temperature to 19 degrees", "Nineteen degrees"},
+    {"Set the temperature to 20 degrees", "Twenty degrees"},
+    {"Set the temperature to 21 degrees", "Twenty one degrees"},
+    {"Set the temperature to 22 degrees", "Twenty two degrees"},
+    {"Set the temperature to 23 degrees", "Twenty three degrees"},
+    {"Set the temperature to 24 degrees", "Twenty four degrees"},
+    {"Set the temperature to 25 degrees", "Twenty five degrees"},
+    {"Set the temperature to 26 degrees", "Twenty six degrees"},
 };
 
 /* playlist[0] is the wake-up tone, so reply clip n is playlist[n + 1] */

@@ -133,7 +133,7 @@ void detect_Task(void *arg)
             if (mn_state == ESP_MN_STATE_TIMEOUT) {
                 esp_mn_results_t *mn_result = multinet->get_results(model_data);
                 printf("timeout, string:%s\n", mn_result->string);
-                ui_add_message(UI_ROLE_ASSISTANT, UI_TEXT_TIMEOUT);
+                // Nothing is spoken on a timeout, so no bubble is added; the status bar just goes idle
                 ui_set_status(UI_STATUS_IDLE);
                 afe_handle->enable_wakenet(afe_data);
                 wakeup_flag = 0;

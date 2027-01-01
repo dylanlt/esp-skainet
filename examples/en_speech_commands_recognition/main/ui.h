@@ -24,7 +24,6 @@ typedef enum {
 /* Status bar text, shared by the screen and the speech task */
 #define UI_STATUS_IDLE      "Say \"Hi ESP\""
 #define UI_STATUS_LISTENING "Listening..."
-#define UI_TEXT_TIMEOUT     "Sorry, I didn't catch that."
 
 /** Bring up the screen and show the splash; the conversation opens by itself afterwards. */
 esp_err_t ui_init(void);

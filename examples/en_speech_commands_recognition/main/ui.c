@@ -269,10 +269,11 @@ static void selftest_cb(lv_timer_t *timer)
     case 7:
         /* Through the public queue, exactly as the speech task does it */
         ui_add_message(UI_ROLE_USER, "Turn on the light");
-        ui_add_message(UI_ROLE_ASSISTANT, "OK, the light is on.");
+        ui_add_message(UI_ROLE_ASSISTANT, "Turn on the light");
         ui_add_message(UI_ROLE_USER, "Set the temperature to twenty three degrees");
-        ui_add_message(UI_ROLE_ASSISTANT, "OK, setting the temperature to 23 degrees.");
-        ui_add_message(UI_ROLE_ASSISTANT, UI_TEXT_TIMEOUT);
+        ui_add_message(UI_ROLE_ASSISTANT, "Twenty three degrees");
+        ui_add_message(UI_ROLE_USER, "Change the color to red");
+        ui_add_message(UI_ROLE_ASSISTANT, "Red color");
         ui_add_message(UI_ROLE_USER, "Sing a song");
         ui_set_status(UI_STATUS_LISTENING);
         break;

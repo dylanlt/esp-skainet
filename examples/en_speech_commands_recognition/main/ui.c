@@ -6,6 +6,7 @@
    CONDITIONS OF ANY KIND, either express or implied.
 */
 #include <stdio.h>
+#include <stdlib.h>
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
@@ -40,6 +41,12 @@
 #define UI_COLOR_TEXT_DIM   lv_color_hex(0xB8B8C2)
 
 #define UI_TEXT_GREETING    "Say \"Hi ESP\" to wake me."
+
+#if CONFIG_EXAMPLE_UI_SELFTEST
+#define UI_MAYBE_UNUSED __attribute__((unused))
+#else
+#define UI_MAYBE_UNUSED
+#endif
 
 typedef enum {
     UI_MSG_USER = 0,
@@ -142,7 +149,7 @@ static void chat_open(void)
     lv_obj_set_style_bg_color(bar, UI_COLOR_BAR, 0);
     lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, 0);
     s_status = label_create(bar, &lv_font_montserrat_16, UI_COLOR_TEXT_DIM, UI_STATUS_IDLE);
-    lv_obj_center(s_status);
+    lv_obj_align(s_status, LV_ALIGN_LEFT_MID, 0, 0);
 
     s_list = box_create(scr);
     lv_obj_set_size(s_list, lv_pct(100), LCD_V_RES - UI_STATUS_H);
@@ -173,11 +180,111 @@ static void poll_cb(lv_timer_t *timer)
     }
 }
 
-static void splash_hold_cb(lv_timer_t *timer)
+static void UI_MAYBE_UNUSED splash_hold_cb(lv_timer_t *timer)
 {
     lv_timer_delete(timer);
     chat_open();
 }
+
+#if CONFIG_EXAMPLE_UI_SELFTEST
+#define UI_TEST_PERIOD_MS   500
+#define UI_SNAP_SCALE       2   /* snapshots are dumped at half resolution */
+
+static lv_obj_t *s_fill;        /* full-screen object used for the colour probe */
+
+/* Write the screen to the log: half-resolution RGB565 pixels, base64, 76 characters per line.
+   Run the serial monitor while this runs; a blocking console slows the LVGL task down. */
+static void snapshot_dump(int index)
+{
+    lv_obj_t *scr = lv_screen_active();
+    lv_obj_update_layout(scr);
+    lv_draw_buf_t *shot = lv_snapshot_take(scr, LV_COLOR_FORMAT_RGB565);
+    if (!shot) {
+        ESP_LOGW(TAG, "SNAP %d: snapshot failed", index);
+        return;
+    }
+    int32_t w = shot->header.w / UI_SNAP_SCALE;
+    int32_t h = shot->header.h / UI_SNAP_SCALE;
+    uint8_t *sub = malloc(w * h * 2);
+    if (!sub) {
+        ESP_LOGW(TAG, "SNAP %d: out of memory", index);
+        lv_draw_buf_destroy(shot);
+        return;
+    }
+    for (int32_t y = 0; y < h; y++) {
+        const uint8_t *line = shot->data + (y * UI_SNAP_SCALE) * shot->header.stride;
+        for (int32_t x = 0; x < w; x++) {
+            sub[(y * w + x) * 2] = line[x * UI_SNAP_SCALE * 2];
+            sub[(y * w + x) * 2 + 1] = line[x * UI_SNAP_SCALE * 2 + 1];
+        }
+    }
+    lv_draw_buf_destroy(shot);
+
+    static const char b64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    printf("SNAP %d BEGIN %d %d\n", index, (int)w, (int)h);
+    size_t total = (size_t)(w * h * 2);
+    for (size_t i = 0; i < total; i += 57) {    /* 57 bytes make 76 characters */
+        size_t n = total - i < 57 ? total - i : 57;
+        for (size_t j = 0; j < n; j += 3) {
+            uint8_t a = sub[i + j];
+            uint8_t b = j + 1 < n ? sub[i + j + 1] : 0;
+            uint8_t c = j + 2 < n ? sub[i + j + 2] : 0;
+            putchar(b64[a >> 2]);
+            putchar(b64[((a & 0x03) << 4) | (b >> 4)]);
+            putchar(j + 1 < n ? b64[((b & 0x0F) << 2) | (c >> 6)] : '=');
+            putchar(j + 2 < n ? b64[c & 0x3F] : '=');
+        }
+        putchar('\n');
+    }
+    printf("SNAP %d END\n", index);
+    free(sub);
+    ESP_LOGI(TAG, "SNAP %d: %dx%d written", index, (int)w, (int)h);
+}
+
+/* Every 500 ms: green, blue, white over the red that was set at start, then the splash,
+   a conversation with the greeting, and a conversation with sample messages. */
+static void selftest_cb(lv_timer_t *timer)
+{
+    static const uint32_t colors[] = {0x00FF00, 0x0000FF, 0xFFFFFF};
+    static int step = 0;
+    switch (step++) {
+    case 0:
+    case 1:
+    case 2:
+        lv_obj_set_style_bg_color(s_fill, lv_color_hex(colors[step - 1]), 0);
+        break;
+    case 3:
+        lv_obj_delete(s_fill);
+        splash_show();
+        break;
+    case 4:
+        snapshot_dump(1);
+        break;
+    case 5:
+        chat_open();
+        break;
+    case 6:
+        snapshot_dump(2);
+        break;
+    case 7:
+        /* Through the public queue, exactly as the speech task does it */
+        ui_add_message(UI_ROLE_USER, "Turn on the light");
+        ui_add_message(UI_ROLE_ASSISTANT, "OK, the light is on.");
+        ui_add_message(UI_ROLE_USER, "Set the temperature to twenty three degrees");
+        ui_add_message(UI_ROLE_ASSISTANT, "OK, setting the temperature to 23 degrees.");
+        ui_add_message(UI_ROLE_ASSISTANT, UI_TEXT_TIMEOUT);
+        ui_add_message(UI_ROLE_USER, "Sing a song");
+        ui_set_status(UI_STATUS_LISTENING);
+        break;
+    case 8:
+        snapshot_dump(3);
+        lv_timer_delete(timer);
+        break;
+    default:
+        break;
+    }
+}
+#endif /* CONFIG_EXAMPLE_UI_SELFTEST */
 
 void ui_show_chat(void)
 {
@@ -225,13 +332,26 @@ esp_err_t ui_init(void)
 
     /* Outside the LVGL task, widgets may only be touched under the port lock */
     lvgl_port_lock(0);
+#if CONFIG_EXAMPLE_UI_SELFTEST
+    /* Colour probe first: red now, the rest from the self-test timer */
+    s_fill = box_create(lv_screen_active());
+    lv_obj_set_size(s_fill, lv_pct(100), lv_pct(100));
+    lv_obj_set_style_bg_color(s_fill, lv_color_hex(0xFF0000), 0);
+    lv_obj_set_style_bg_opa(s_fill, LV_OPA_COVER, 0);
+    lv_timer_create(selftest_cb, UI_TEST_PERIOD_MS, NULL);
+#else
     splash_show();
     lv_timer_t *hold = lv_timer_create(splash_hold_cb, UI_SPLASH_HOLD_MS, NULL);
     lv_timer_set_repeat_count(hold, 1);
+#endif
     lv_timer_create(poll_cb, UI_POLL_MS, NULL);
     lvgl_port_unlock();
 
+#if CONFIG_EXAMPLE_UI_SELFTEST
+    ESP_LOGI(TAG, "Self-test running: colour probe, splash, snapshots");
+#else
     ESP_LOGI(TAG, "Splash shown, conversation opens in %d ms", UI_SPLASH_HOLD_MS);
+#endif
     return ESP_OK;
 }
 

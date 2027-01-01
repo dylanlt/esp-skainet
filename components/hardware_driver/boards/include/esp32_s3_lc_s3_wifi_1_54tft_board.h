@@ -70,6 +70,23 @@
 #define GPIO_PWR_CTRL       (GPIO_NUM_8)
 #define GPIO_PWR_ON_LEVEL   (1)
 
+/**
+ * @brief LC-S3-WiFi-1.54TFT LCD (ST7789, 240x240, SPI) definitions
+ *
+ * Same wiring as the upstream XiaoZhi board profile. The panel needs colour
+ * inversion and no mirroring or offset.
+ */
+#define FUNC_LCD_EN         (1)
+#define LCD_SPI_CLOCK_HZ    (40 * 1000 * 1000)
+#define GPIO_LCD_MOSI       (GPIO_NUM_15)
+#define GPIO_LCD_SCLK       (GPIO_NUM_14)
+#define GPIO_LCD_CS         (GPIO_NUM_13)
+#define GPIO_LCD_DC         (GPIO_NUM_10)
+#define GPIO_LCD_RST        (GPIO_NUM_16)
+#define GPIO_LCD_BACKLIGHT  (GPIO_NUM_21)
+#define LCD_H_RES           (240)
+#define LCD_V_RES           (240)
+
 #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 3, 0)
 
 #define I2S_CONFIG_DEFAULT(sample_rate, channel_fmt, bits_per_chan) { \

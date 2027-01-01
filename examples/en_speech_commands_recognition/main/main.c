@@ -18,6 +18,7 @@
 #include "esp_mn_models.h"
 #include "esp_board_init.h"
 #include "speech_commands_action.h"
+#include "ui.h"
 #include "model_path.h"
 #include "esp_process_sdkconfig.h"
 
@@ -142,6 +143,8 @@ void detect_Task(void *arg)
 
 void app_main()
 {
+    // Start the screen first so its splash shows while the models load; a missing screen is not fatal
+    ui_init();
     models = esp_srmodel_init("model"); // partition label defined in partitions.csv
     ESP_ERROR_CHECK(esp_board_init());
     // ESP_ERROR_CHECK(esp_sdcard_init("/sdcard", 10));

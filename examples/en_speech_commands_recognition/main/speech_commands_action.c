@@ -75,8 +75,8 @@ static const struct {
 } commands[] = {
     {"go forward", "Go forward"},
     {"go back", "Go back"},
-    {"strafe left", "Strafe left"},
-    {"strafe right", "Strafe right"},
+    {"move left", "Move left"},      /* strafe is not recognised by the model; "move" slides */
+    {"move right", "Move right"},
     {"spin left", "Spin left"},
     {"spin right", "Spin right"},
     {"stop", "Stop"},

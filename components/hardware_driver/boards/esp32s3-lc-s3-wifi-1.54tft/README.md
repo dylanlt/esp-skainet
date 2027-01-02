@@ -43,12 +43,11 @@ header for the example's screen code; the board support itself only handles audi
 ## Screen
 
 The `en_speech_commands_recognition` example uses the 1.54" ST7789 panel: a splash screen at boot,
-then the recognised phrases (blue, right) and the words the speaker plays as the reply (grey, left)
-as a conversation. The example's reply clips are recordings of the recognised phrases, so the reply
-bubble repeats the phrase, in its short form for the colour and temperature commands ("Red color",
-"Twenty three degrees"). The status bar shows `Listening...` after the wake word and returns to
-`Say "Hi ESP"` on a timeout, when nothing is spoken and no bubble is added. The screen code lives in
-the example (`main/ui.c`, `main/ui_display.c`) and only builds for this board.
+then the recognised phrases (blue, right) and the reply (grey, left) as a conversation. Every
+command is answered with a two-note tone and the reply bubble shows `OK`. The status bar shows
+`Listening...` after the wake word and returns to `Say "Hi ESP"` on a timeout, when nothing is
+spoken and no bubble is added. The screen code lives in the example (`main/ui.c`,
+`main/ui_display.c`) and only builds for this board.
 
 To check the panel, enable *English speech commands example → Run the screen self-test at boot*
 in `idf.py menuconfig`, flash and watch the serial log. It fills the screen with red, green, blue
@@ -58,7 +57,8 @@ to the log between `SNAP <n> BEGIN` and `SNAP <n> END` (half-resolution RGB565, 
 ## WiFi command link
 
 The `en_speech_commands_recognition` example joins a 2.4 GHz WiFi network as a station and sends
-one UDP datagram per recognised command, `CMD <id> <phrase>` (for example `CMD 13 Turn on the light`),
+one UDP datagram per recognised command, `CMD <id> <phrase>` (for example `CMD 0 Go forward`; the
+seven rover phrases are listed in the example's README),
 to a configured destination. The status bar shows `WiFi...` while connecting, `WiFi` when connected
 and `no WiFi` when no network is configured.
 
@@ -73,6 +73,7 @@ partition follows the app, so flash the whole image (`idf.py -p <PORT> flash`).
 
 Notes: the first association attempt often fails with a handshake or auth timeout on some access
 points; the driver retries once a second and connects within a few seconds to half a minute. With
-WiFi connected about 55 KB of internal heap stays free (WiFi buffers are at their minimums and
-LVGL's memory comes from PSRAM), so the audio pipeline and the screen keep working unchanged.
+WiFi connected about 80 KB of internal heap stays free with the MultiNet 7 command model (about
+55 KB with the earlier MultiNet 5 one; WiFi buffers are at their minimums and LVGL's memory comes
+from PSRAM), so the audio pipeline and the screen keep working unchanged.
 

@@ -22,7 +22,7 @@
 #include "ui.h"
 #include "wifi_link.h"
 #include "model_path.h"
-#include "esp_process_sdkconfig.h"
+#include "esp_mn_speech_commands.h"
 
 int wakeup_flag = 0;
 static const esp_afe_sr_iface_t *afe_handle = NULL;
@@ -80,7 +80,16 @@ void detect_Task(void *arg)
     esp_mn_iface_t *multinet = esp_mn_handle_from_name(mn_name);
     model_iface_data_t *model_data = multinet->create(mn_name, 6000);
     int mu_chunksize = multinet->get_samp_chunksize(model_data);
-    esp_mn_commands_update_from_sdkconfig(multinet, model_data); // Add speech commands from sdkconfig
+    // The rover phrases are the command list (MultiNet 7 or newer; the model converts the text
+    // to phonemes itself)
+    esp_mn_commands_alloc(multinet, model_data);
+    esp_mn_commands_clear();
+    for (int i = 0; i < speech_command_count(); i++) {
+        esp_mn_commands_add(i, speech_command_phrase(i));
+    }
+    if (esp_mn_commands_update() != NULL) {
+        printf("Some commands could not be parsed\n");
+    }
     assert(mu_chunksize == afe_chunksize);
     //print active speech commands
     multinet->print_active_speech_commands(model_data);
@@ -125,7 +134,7 @@ void detect_Task(void *arg)
                 }
                 int command_id = mn_result->command_id[0];
                 play_voice = command_id;
-                // The recogniser reports phonemes, so the screen gets the words from the text table
+                // The screen and the datagram get the words from the phrase table, by command id
                 ui_add_message(UI_ROLE_USER, speech_command_text(command_id));
                 ui_add_message(UI_ROLE_ASSISTANT, speech_command_reply(command_id));
                 // Tell the network what was recognised (UDP command link; no-op while the link is down)

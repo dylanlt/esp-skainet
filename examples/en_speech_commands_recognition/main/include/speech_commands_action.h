@@ -10,12 +10,18 @@
 
 void led_Task(void *arg);
 
+/** Number of rover phrases; command ids run from 0 to one less than this. */
+int speech_command_count(void);
+
+/** Lower-case phrase for the recogniser and the UDP datagram, or "unknown". */
+const char *speech_command_phrase(int command_id);
+
 void speech_commands_action(int command_id);
 
 /** Text of the recognised phrase for the screen, or "Unknown command". */
 const char *speech_command_text(int command_id);
 
-/** Text of the spoken reply for the screen, or "Unknown command". */
+/** Text of the reply shown on the screen for every command, or "Unknown command". */
 const char *speech_command_reply(int command_id);
 
 void wake_up_action(void);

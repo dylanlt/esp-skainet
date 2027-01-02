@@ -40,19 +40,26 @@ idf.py -b 2000000 flash monitor
 
 (To exit the serial monitor, type ``Ctrl-]``.)
 
-### Modify speech commands
+### Speech commands
 
-We recommend using MultiNet6 or newer models.   
-Here's a simple example to modify speech commands in the code.  
-You can also modify the default command list, please refer to [document](https://docs.espressif.com/projects/esp-sr/en/latest/esp32s3/speech_command_recognition/README.html) for more details.
+The example recognises seven rover phrases with MultiNet 7, given to the model as plain text in
+`main/speech_commands_action.c` (`commands[]`): `go forward`, `go back`, `move left`,
+`move right`, `spin left`, `spin right`, `stop`. After "Hi ESP", each recognised phrase is
+sent as `CMD <id> <phrase>` over UDP (id 0-6 in that order) and answered with a two-note tone;
+the screen shows the phrase and "OK".
+
+To change the phrases, edit the table: MultiNet 6 or newer converts the text to phonemes itself,
+so no training is needed. Keep to everyday words; "strafe" was converted correctly but not
+recognised when spoken. See the
+[document](https://docs.espressif.com/projects/esp-sr/en/latest/esp32s3/speech_command_recognition/README.html)
+for details.
 
 ```
-// MultiNet6
-    // Note: Please create multinet handle before adding speech commands
+// MultiNet 6 or newer; create the multinet handle before adding speech commands
 
-    esp_mn_commands_clear();                       // Clear commands that already exist 
+    esp_mn_commands_alloc(multinet, model_data);
+    esp_mn_commands_clear();                       // Clear commands that already exist
     esp_mn_commands_add(1, "turn on the light");   // add a command
-    esp_mn_commands_add(2, "turn off the light");  // add a command
     esp_mn_commands_update();                      // update commands
     multinet->print_active_speech_commands(model_data);     // print active commands
 ```
